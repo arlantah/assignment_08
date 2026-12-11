@@ -53,12 +53,12 @@ def make_violin(frame: pd.DataFrame, by: str = "shop") -> Figure:
     fig, ax = plt.subplots(figsize=(9, 4))
     present = frame[by].dropna().unique()
     order = (
-      [reason for reason in REASONS if reason in present]
-      if by == "reason"
-      else sorted(present)
+        [reason for reason in REASONS if reason in present]
+        if by == "reason"
+        else sorted(present)
     )
     if order:
-      sns.violinplot(data=frame, x=by, y="total", order=order, ax=ax, cut=0)
+        sns.violinplot(data=frame, x=by, y="total", order=order, ax=ax, cut=0)
     ax.set_title(f"What an order comes to, by {by}")
     ax.set_ylabel("Order total ($)")
     ax.set_xlabel(by.title())
