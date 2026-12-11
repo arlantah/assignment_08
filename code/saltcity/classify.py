@@ -36,9 +36,12 @@ from .settings import (  # noqa: F401  (OTHER: the baseline never uses it — ye
     OTHER,
 )
 
-WORK_STARTS_BY = 10.0     # hour: weekday visits before this are the commute in
-WORK_ENDS_BY = 15.5       # hour: weekday visits before this are during work
-EVENING_ENDS_BY = 19.5    # hour: weekday visits before this are the commute home
+WORK_STARTS_BY = 10.0
+WORK_ENDS_BY = 15.5
+EVENING_ENDS_BY = 19.5
+NEAR_HOME_KM = 3.0
+NEAR_WORK_KM = 3.0
+COMMUTE_DETOUR_KM = 3.0
 
 
 def classify_visits(visits: pd.DataFrame) -> pd.DataFrame:
@@ -47,19 +50,31 @@ def classify_visits(visits: pd.DataFrame) -> pd.DataFrame:
 
     A new DataFrame, same rows in the same order; `visits` is not changed.
 
-    The baseline: `np.select` checks the conditions in order and gives each row
-    the reason of the first one that is true, or the default. Improve it.
+    Spatial distance separates commute and work visits from stops near home or
+    visits that do not fit those patterns.
     """
     result = visits.copy()
     weekday = result["weekday"]
     hour = result["hour"]
+    has_work = result["has_work"]
+    low_detour = result["detour"] <= COMMUTE_DETOUR_KM
     result["reason"] = np.select(
         [
-            weekday & (hour < WORK_STARTS_BY),
-            weekday & (hour < WORK_ENDS_BY),
-            weekday & (hour < EVENING_ENDS_BY),
+            (
+                weekday & has_work & (hour < WORK_STARTS_BY) & low_detour
+            ),
+            (
+                weekday
+                & has_work
+                & (hour < WORK_ENDS_BY)
+                & (result["d_work"] <= NEAR_WORK_KM)
+            ),
+            (
+                weekday & has_work & (hour < EVENING_ENDS_BY) & low_detour
+            ),
+            result["d_home"] <= NEAR_HOME_KM,
         ],
-        [ON_THE_WAY_TO_WORK, DURING_WORK, ON_THE_WAY_HOME],
-        default=NEAR_HOME,
+        [ON_THE_WAY_TO_WORK, DURING_WORK, ON_THE_WAY_HOME, NEAR_HOME],
+        default=OTHER,
     )
     return result
